@@ -58,19 +58,17 @@ function showFeed(feed) {
       }
       return { event, occurred };
     });
-    const cards = parsed.slice(0, 5).map(({ event, occurred }) => {
-      const card = document.createElement('li');
-      const title = document.createElement('h3');
-      title.textContent = 'Structure fire call';
-      const area = document.createElement('p');
+    const rows = parsed.slice(0, 5).map(({ event, occurred }) => {
+      const row = document.createElement('li');
+      const area = document.createElement('span');
       area.textContent = event.area;
-      card.append(title, area, timeElement(event.occurred_at, occurred));
-      return card;
+      row.append(timeElement(event.occurred_at, occurred), ' ', area);
+      return row;
     });
-    current = { instant, eventCount: cards.length };
+    current = { instant, eventCount: rows.length };
     updated.replaceChildren('Last update ', timeElement(feed.updated_at, instant));
     updated.hidden = false;
-    events.replaceChildren(...cards);
+    events.replaceChildren(...rows);
   }
   showStatus(false);
 }

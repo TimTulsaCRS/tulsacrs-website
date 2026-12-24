@@ -1,1 +1,2 @@
 - 2026-12-24 — `t_2384acd2` — Build the new tulsacrs.com homepage with a live scanner fire feed — amends: none
+- 2026-12-24 — `t_f7b27593` — Cut tulsacrs.com down to one simple page — amends: `docs/specs/t_2384acd2.md`
