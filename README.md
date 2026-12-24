@@ -26,7 +26,7 @@ python3 tools/publish_fires.py --db "/path/to/synthetic scanner.sqlite3" --out "
 $HOME/.hermes/hermes-agent/venv/bin/python -m pytest -q
 ```
 
-Tests use synthetic SQLite rows and fake FTP. Browser tests need the installed Google Chrome and loopback HTTP; run them outside a sandbox that blocks local binding. The named `test_live_database_feed` also checks the live scanner read-only if present, without printing feed contents. For manual homepage review, use a made-up feed and take full-page captures at 1440px and 390px with the empty photo manifest. Keep the feed and screenshots in scratch space; do not commit them.
+Tests use synthetic SQLite rows and fake FTP. Browser tests need the installed Google Chrome and loopback HTTP; run them outside a sandbox that blocks local binding. The hero rotation test also needs Python `websockets` 15 (already in the above venv) for Chrome DevTools over loopback and takes about 19 seconds with Chrome's real clock. The named `test_live_database_feed` also checks the live scanner read-only if present, without printing feed contents. For manual homepage review, use a made-up feed and take full-page captures at 1440px and 390px with the empty photo manifest. Keep the feed and screenshots in scratch space; do not commit them.
 
 ## Manual homepage deploy
 

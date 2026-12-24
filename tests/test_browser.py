@@ -4,6 +4,7 @@ import errno
 from functools import partial
 from html.parser import HTMLParser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from itertools import count
 import json
 import os
 from pathlib import Path
@@ -18,6 +19,8 @@ from conftest import ROOT, cli, utc
 
 
 CHROME = Path('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome')
+CHROME_FLAGS = ('--headless=new', '--disable-background-networking', '--no-first-run',
+                '--no-default-browser-check', '--disable-sync')
 REFRESH_BUDGET = 305_000
 CONTACT = 'https://crspackout.com/tulsa'
 MAP = 'https://maps.app.goo.gl/B7iq4xRLAgbKBYXF7'
@@ -211,8 +214,7 @@ def browse(tmp_path, feed, widths=(900,), budget=4000, *, photos_dir=None, hover
         pytest.skip('Installed Google Chrome not found.')
     with site(feed, widths, photos_dir=photos_dir, hover=hover, follow_privacy=follow_privacy) as (origin, requests):
         profile = tmp_path / f'chrome-{time.monotonic_ns()}'
-        result = subprocess.run([str(CHROME), '--headless=new', '--disable-background-networking',
-                                 '--no-first-run', '--no-default-browser-check', '--disable-sync',
+        result = subprocess.run([str(CHROME), *CHROME_FLAGS,
                                  *(['--force-prefers-reduced-motion'] if reduced else []),
                                  '--window-size=1500,1000', f'--user-data-dir={profile}',
                                  f'--virtual-time-budget={budget}', '--dump-dom', origin + '/harness'],
@@ -222,6 +224,66 @@ def browse(tmp_path, feed, widths=(900,), budget=4000, *, photos_dir=None, hover
         report = re.search(r'<script type="application/json" id="report">(.*?)</script>', result.stdout, re.S)
         assert report and report[1], 'Chrome did not render the test iframe.'
         return json.loads(report[1]), origin, requests[:]
+
+
+@contextmanager
+def real_time_chrome(tmp_path):
+    from websockets.exceptions import ConnectionClosed
+    from websockets.sync.client import connect
+
+    profile = tmp_path / 'chrome-real-time'
+    port_file = profile / 'DevToolsActivePort'
+    log_path = tmp_path / 'chrome-real-time.log'
+    with log_path.open('wb') as log:
+        chrome = subprocess.Popen([str(CHROME), *CHROME_FLAGS, '--window-size=1500,1000',
+                                   f'--user-data-dir={profile}', '--remote-debugging-port=0', 'about:blank'],
+                                  stdout=subprocess.DEVNULL, stderr=log, env=dict(os.environ, TZ='Pacific/Honolulu'))
+        try:
+            deadline = time.monotonic() + 10
+            while time.monotonic() < deadline and chrome.poll() is None:
+                try:
+                    endpoint = port_file.read_text().splitlines()
+                except FileNotFoundError:
+                    endpoint = []
+                if len(endpoint) == 2 and endpoint[1].startswith('/devtools/browser/'):
+                    break
+                time.sleep(0.05)
+            else:
+                pytest.fail(f'Chrome did not publish its DevTools endpoint: {log_path.read_text()[-2000:]}')
+
+            with connect(f'ws://127.0.0.1:{endpoint[0]}{endpoint[1]}', proxy=None,
+                         open_timeout=5, close_timeout=1) as socket:
+                ids = count(1)
+
+                def cdp(method, params=None, *, session=None):
+                    command = {'id': next(ids), 'method': method, 'params': params or {}}
+                    if session is not None:
+                        command['sessionId'] = session
+                    socket.send(json.dumps(command))
+                    deadline = time.monotonic() + 5
+                    while True:
+                        reply = json.loads(socket.recv(timeout=max(0, deadline - time.monotonic())))
+                        if reply.get('id') == command['id']:
+                            assert 'error' not in reply, (method, reply)
+                            return reply['result']
+
+                try:
+                    yield cdp
+                finally:
+                    try:
+                        socket.send(json.dumps({'id': next(ids), 'method': 'Browser.close'}))
+                    except ConnectionClosed:
+                        pass
+        finally:
+            try:
+                chrome.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                chrome.terminate()
+                try:
+                    chrome.wait(timeout=3)
+                except subprocess.TimeoutExpired:
+                    chrome.kill()
+                    chrome.wait()
 
 
 def rendered(tmp_path, feed, **options):
@@ -287,9 +349,35 @@ def shown_photos(frame):
 
 
 def test_hero_rotates(tmp_path, hero_files):
+    if not CHROME.is_file():
+        pytest.skip('Installed Google Chrome not found.')
     photos = [photo_entry(color) for color in ('red', 'green', 'blue')]
-    (hero_files / 'hero.json').write_text(json.dumps([photos[0], photo_entry('corrupt'), *photos[1:]]))
-    shown = shown_photos(render_hero(tmp_path, hero_files, budget=21_000))
+    corrupt = photo_entry('corrupt')
+    (hero_files / 'hero.json').write_text(json.dumps([photos[0], corrupt, *photos[1:]]))
+    with site(lambda _: json_reply(model()), (900,), photos_dir=hero_files) as (origin, _):
+        with real_time_chrome(tmp_path) as cdp:
+            target = next(target for target in cdp('Target.getTargets')['targetInfos'] if target['type'] == 'page')
+            session = cdp('Target.attachToTarget', {'targetId': target['targetId'], 'flatten': True})['sessionId']
+            deadline = time.monotonic() + 21
+            navigation = cdp('Page.navigate', {'url': origin + '/harness'}, session=session)
+            assert 'errorText' not in navigation, navigation
+            shown = []
+            while time.monotonic() < deadline:
+                report = cdp('Runtime.evaluate', {
+                    'expression': "JSON.parse(document.querySelector('#report')?.textContent || '{}')['900'] ?? null",
+                    'returnByValue': True,
+                }, session=session)
+                assert 'exceptionDetails' not in report, report
+                frame = report['result']['value']
+                if frame is not None:
+                    shown = shown_photos(frame)
+                    if len(shown) >= 4:
+                        break
+                time.sleep(0.1)
+            else:
+                pytest.fail(f'Hero did not complete a rotation in real time: {shown}')
+
+    assert origin + '/' + corrupt['src'] in {url for url, _ in frame['resources']}
     assert [(src, alt) for src, alt, _ in shown] == [(photo['src'], photo['alt']) for photo in [*photos, photos[0]]]
     assert shown[0][2] < 1000
     for previous, current in zip(shown, shown[1:]):
