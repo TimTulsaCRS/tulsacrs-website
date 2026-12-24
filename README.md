@@ -1,6 +1,6 @@
 # tulsacrs.com
 
-Static marketing site for Content Recovery Specialists of Tulsa.
+Simple homepage for Content Recovery Specialists of Tulsa: who we are, where to find us, one rotating job-site photo, and a plain list of recent scanner-reported fire calls. The header's contact button goes to the corporate Tulsa page.
 The homepage runs from the Porkbun web root (`/`) without a build step, tracker, or external asset requests. This repo does not auto-deploy.
 
 ## Scanner feed
@@ -23,31 +23,30 @@ python3 tools/publish_fires.py --db "/path/to/synthetic scanner.sqlite3" --out "
 `--out` alone never contacts FTP. `--upload`, or running without `--out`, writes only `incidents.json` to `/` over verified FTPS and compares a download to the uploaded bytes. The authorized job gets `PORKBUN_FTP_PASSWORD` from its environment; never place it in commands, logs or files in the repo. Do not run an upload as a local check.
 
 ```sh
-/Users/timodell/.hermes/hermes-agent/venv/bin/python -m pytest -q
+$HOME/.hermes/hermes-agent/venv/bin/python -m pytest -q
 ```
 
-Tests use synthetic SQLite rows and fake FTP. Browser tests need the installed Google Chrome and loopback HTTP; run them outside a sandbox that blocks local binding. The named `test_live_database_feed` also checks the live scanner read-only if present, without printing feed contents. For the approved manual review, keep the feed and screenshots in scratch space, and share only the count, newest event time and feed update time in the PR. Review full-page captures at 1440px and 390px; do not commit them.
+Tests use synthetic SQLite rows and fake FTP. Browser tests need the installed Google Chrome and loopback HTTP; run them outside a sandbox that blocks local binding. The named `test_live_database_feed` also checks the live scanner read-only if present, without printing feed contents. For manual homepage review, use a made-up feed and take full-page captures at 1440px and 390px with the empty photo manifest. Keep the feed and screenshots in scratch space; do not commit them.
 
-## Activation and approvals
+## Manual homepage deploy
+
+After Tim confirms the contact address, the PR merges, and Tim approves the deploy, Modell manually uploads **only** `index.html`, `styles.css`, `fires.js`, `hero.js` and `photos/` to `/` by FTP. Check the homepage, its links, and that the existing fire feed still displays. **Do not upload the committed `incidents.json`**; it would overwrite the live feed. Leave `logo.png`, `fonts/`, `/privacy` and `/assets` untouched. `/assets` serves live email signatures; changes to existing assets require Tim’s written approval.
+
+## Publisher activation (separate approval)
 
 1. Install `tools/publish_fires.py` as `~/.hermes/scripts/publish_fires.py` on the scanner host. This does not activate publishing.
-2. Wait for the PR to merge. Then, with Tim’s approval, Modell manually deploys **only** `index.html`, `styles.css`, `fires.js`, `fonts/` and the empty `incidents.json` to `/`. Check the homepage and its links. Leave the existing `logo.png`, `/privacy` and `/assets` untouched. `/assets` serves live email signatures; changes to existing assets require Tim’s written approval.
-3. Immediately after deployment, the authorized operator runs the installed publisher once and checks that the public `incidents.json` shows a current update time.
-4. After Tim approves, enable a no-agent Hermes job to run the installed publisher every 15 minutes and confirm that `updated_at` advances.
+2. When activating the publisher, the authorized operator runs it once and checks that the public `incidents.json` shows a current update time.
+3. After Tim approves, enable a no-agent Hermes job to run the installed publisher every 15 minutes and confirm that `updated_at` advances.
+
+The homepage deploy neither activates nor changes the publisher or its schedule.
 
 Never deploy `tools/`, `tests/`, `docs/`, repository metadata, the scanner database, recordings, transcripts, scratch files, caches, screenshots or photo originals. Do not copy the scanner’s exact addresses or internal links into the site, repository or PR. No step here changes the scanner or its other jobs.
 
 ## Approved job-site photos
 
-The six `data-photo` panels are CSS placeholders and load no images today. These are suggested dimensions for the public derivatives; crop to the listed aspect ratios with the subject away from the edges.
+The homepage ships with an empty `photos/hero.json`, so it shows a branded panel. To add a photo with Tim’s approval:
 
-| Panel | Filename | Export and crop |
-| --- | --- | --- |
-| `hero` | `hero.webp` | 1600 × 1200, 4:3 wide scene; keep the subject in the central 8:5 for the shallower mobile crop |
-| `about` | `about.webp` | 1280 × 800, 8:5 horizontal view of the local team or work area |
-| `packout` | `packout.webp` | 800 × 600, 4:3 crop centered on the packout work |
-| `cleaning` | `cleaning.webp` | 800 × 600, 4:3 crop centered on the cleaning work |
-| `storage` | `storage.webp` | 800 × 600, 4:3 crop centered on the storage area |
-| `packback` | `packback.webp` | 800 × 600, 4:3 crop centered on the return work |
-
-With Tim’s approval, crop/redact customer identifiers, addresses, labels and other private details from the pixels, and export a new WebP without EXIF, GPS or other private metadata. Verify the derivative before adding it. Keep originals and private links out of the repository. In a separate approved asset change, stage only the approved derivatives in a new `photos/` directory, replace the fallback contents of each matching panel with a local `<img>` with descriptive alt text and intrinsic dimensions, and check the crop on desktop and mobile. Update the deployment allowlist separately; do not put the photos under `assets/` or change `logo.png` or `/privacy`.
+1. Export a WebP derivative around 1600 × 1200 pixels. Keep the subject in the center so it fits both the wide 3:1 desktop crop and the 4:3 phone crop.
+2. Remove customer identifiers, addresses, labels and other private details from the pixels. Strip EXIF, GPS and other private metadata. Verify the export and keep originals and private links out of the repo.
+3. Place the derivative directly in `photos/` under a simple `.webp` filename (no subfolders). Add an entry in `photos/hero.json` in the desired display order, for example `{"src":"photos/packing-team.webp","alt":"CRS team wrapping a chair for packout"}`. Use nonblank alt text describing what the photo shows.
+4. Check the crop on desktop and mobile. Include only the approved derivatives and updated manifest in the asset change.
