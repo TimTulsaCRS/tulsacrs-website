@@ -1,0 +1,25 @@
+{
+  "mutations": [
+    {
+      "objective": "O1",
+      "file_path": "helloworld/index.html",
+      "old": "<h1>Hello World</h1>",
+      "new": "<h1>Hello Tulsa</h1>",
+      "pytest_node": "tests/test_helloworld_publisher.py::test_O1_helloworld_route_shows_visible_heading"
+    },
+    {
+      "objective": "O2",
+      "file_path": "tools/publish_helloworld.py",
+      "old": "TARGET_FILE = '/helloworld/index.html'",
+      "new": "TARGET_FILE = '/index.html'",
+      "pytest_node": "tests/test_helloworld_publisher.py::test_O2_publish_writes_only_helloworld_and_refuses_foreign_target"
+    },
+    {
+      "objective": "O3",
+      "file_path": "tools/publish_helloworld.py",
+      "old": "PUBLIC_ABSENCE_PATHS = ('/helloworld', '/helloworld/')",
+      "new": "PUBLIC_ABSENCE_PATHS = ('/helloworld',)",
+      "pytest_node": "tests/test_helloworld_publisher.py::test_O3_undo_removes_only_release_owned_page_and_is_retry_safe"
+    }
+  ]
+}

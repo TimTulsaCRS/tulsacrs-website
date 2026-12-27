@@ -1,0 +1,12 @@
+{
+  "install": {
+    "command": [
+      "python",
+      "tools/publish_helloworld.py"
+    ]
+  },
+  "check": [
+    "python",
+    "tools/check_offline.py"
+  ]
+}
