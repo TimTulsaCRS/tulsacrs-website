@@ -28,6 +28,22 @@ $HOME/.hermes/hermes-agent/venv/bin/python -m pytest -q
 
 Tests use synthetic SQLite rows and fake FTP. Browser tests need the installed Google Chrome and loopback HTTP; run them outside a sandbox that blocks local binding. The hero rotation test also needs Python `websockets` 15 (already in the above venv) for Chrome DevTools over loopback and takes about 19 seconds with Chrome's real clock. The named `test_live_database_feed` also checks the live scanner read-only if present, without printing feed contents. For manual homepage review, use a made-up feed and take full-page captures at 1440px and 390px with the empty photo manifest. Keep the feed and screenshots in scratch space; do not commit them.
 
+For the approved SDLC v2 `/helloworld` package, the offline check entry point is:
+
+```sh
+python3 tools/check_offline.py
+```
+
+## Hello World release command
+
+`tools/publish_helloworld.py` publishes only `SDLC_SOURCE/helloworld/index.html` to `/helloworld/index.html` over verified FTPS, then verifies the uploaded bytes and a fresh public `/helloworld` response. `PORKBUN_FTP_PASSWORD` must already be set in the environment; do not pass it on the command line.
+
+```sh
+SDLC_SOURCE=/path/to/approved/checkout python3 tools/publish_helloworld.py
+```
+
+The same command performs the first-release undo when `SDLC_SOURCE` is a valid checkout of this site without `helloworld/index.html`. Undo uses the release receipt in `~/.local/state/tulsacrs-website/helloworld-release.json`, removes only the owned `/helloworld/index.html`, removes `/helloworld` only if empty, and then requires fresh public 404 responses for both `/helloworld` and `/helloworld/`.
+
 ## Manual homepage deploy
 
 After Tim confirms the contact address, the PR merges, and Tim approves the deploy, Modell manually uploads **only** `index.html`, `styles.css`, `fires.js`, `hero.js` and `photos/` to `/` by FTP. Check the homepage, its links, and that the existing fire feed still displays. **Do not upload the committed `incidents.json`**; it would overwrite the live feed. Leave `logo.png`, `fonts/`, `/privacy` and `/assets` untouched. `/assets` serves live email signatures; changes to existing assets require Tim’s written approval.
