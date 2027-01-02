@@ -3,14 +3,6 @@
 Simple homepage for Content Recovery Specialists of Tulsa: who we are, where to find us, one rotating job-site photo, and a plain list of recent scanner-reported fire calls. The header's contact button goes to the corporate Tulsa page.
 The homepage runs from the Porkbun web root (`/`) without a build step, tracker, or external asset requests. This repo does not auto-deploy.
 
-## Hello World test page
-
-This isolated page verifies publishing to a new directory. `https://tulsacrs.com/helloworld3` redirects to `https://tulsacrs.com/helloworld3/`. Neither the homepage nor the privacy page links to it. The page uses `noindex`, which is not access control: anyone with the URL can open it.
-
-For an approved release, upload only `helloworld3/index.html`, `helloworld3/styles.css`, and `helloworld3/primaryregistered.png` from the merged checkout into a new `/helloworld3/` directory. Never overwrite an existing folder. For rollback, follow the approved receipt-checked undo and remove only files verified as part of this release. Do not change any other paths.
-
-The browser and HTTP checks use a local server by default. Set `HELLOWORLD3_ORIGIN` to test a different origin.
-
 ## Scanner feed
 
 `tools/publish_fires.py` opens the scanner SQLite database read-only and uses one snapshot. It selects qualifying structure-fire calls whose last observation was at least 30 minutes ago, whether or not the scanner marked them posted. After filtering, a case-folded address with collapsed whitespace starts a repeat group at its first observation. Observations at most 24 hours after that anchor are part of the same group; the first observation beyond 24 hours starts a new group. Missing and blank addresses are never grouped. The publisher keeps up to five events, newest first by group start time.
